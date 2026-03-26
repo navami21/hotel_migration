@@ -1,0 +1,14 @@
+{
+  "name": "hotel-data-migration",
+  "version": "1.0.0",
+  "description": "Data Migration: Legacy MySQL → Modern MongoDB (API and DB-to-DB modes)",
+  "scripts": {
+    "migrate:api": "node api-mode.js",
+    "migrate:db": "node db-to-db-mode.js",
+    "migrate:both": "node api-mode.js && node db-to-db-mode.js"
+  },
+  "dependencies": {
+    "mongoose": "^8.2.0",
+    "mysql2": "^3.9.0"
+  }
+}

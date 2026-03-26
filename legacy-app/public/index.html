@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Legacy Hotel Booking System</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; color: #333; }
+    .header { background: linear-gradient(135deg, #1a365d 0%, #2d3748 100%); color: white; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; }
+    .header h1 { font-size: 20px; font-weight: 600; }
+    .header .badge { background: #e53e3e; padding: 2px 10px; border-radius: 12px; font-size: 11px; font-weight: 700; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+    .nav { display: flex; gap: 8px; margin-bottom: 24px; }
+    .nav button { padding: 8px 20px; border: 1px solid #cbd5e0; background: white; border-radius: 6px; cursor: pointer; font-size: 14px; transition: all 0.2s; }
+    .nav button:hover { background: #edf2f7; }
+    .nav button.active { background: #1a365d; color: white; border-color: #1a365d; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .stat-card { background: white; border-radius: 8px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .stat-card .label { font-size: 12px; color: #718096; text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat-card .value { font-size: 28px; font-weight: 700; color: #1a365d; margin-top: 4px; }
+    .card { background: white; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); overflow: hidden; }
+    .card-header { padding: 16px 20px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
+    .card-header h2 { font-size: 16px; font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th { background: #f7fafc; text-align: left; padding: 10px 16px; font-weight: 600; color: #4a5568; border-bottom: 1px solid #e2e8f0; font-size: 12px; text-transform: uppercase; }
+    td { padding: 10px 16px; border-bottom: 1px solid #f0f2f5; }
+    tr:hover td { background: #f7fafc; }
+    .status { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+    .status-confirmed { background: #c6f6d5; color: #22543d; }
+    .status-checked_in { background: #bee3f8; color: #2a4365; }
+    .status-checked_out { background: #e2e8f0; color: #4a5568; }
+    .status-cancelled { background: #fed7d7; color: #9b2c2c; }
+    .btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 500; }
+    .btn-primary { background: #1a365d; color: white; }
+    .btn-primary:hover { background: #2d3748; }
+    .pagination { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-top: 1px solid #e2e8f0; }
+    .pagination button { padding: 6px 14px; border: 1px solid #cbd5e0; background: white; border-radius: 4px; cursor: pointer; }
+    .pagination button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 20px; }
+    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .form-group label { font-size: 12px; font-weight: 600; color: #4a5568; }
+    .form-group input, .form-group select { padding: 8px 12px; border: 1px solid #cbd5e0; border-radius: 6px; font-size: 14px; }
+    .form-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px; }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 100; }
+    .modal { background: white; border-radius: 12px; width: 90%; max-width: 600px; max-height: 80vh; overflow-y: auto; }
+    .modal-header { padding: 16px 20px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; }
+    .modal-header h2 { font-size: 18px; }
+    .modal-close { background: none; border: none; font-size: 20px; cursor: pointer; color: #718096; }
+    .empty { text-align: center; padding: 60px 20px; color: #a0aec0; }
+    .empty p { font-size: 16px; }
+    .loading { text-align: center; padding: 40px; color: #718096; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useEffect, useCallback } = React;
+const API = 'http://localhost:3001/api';
+    // ─── Main App ───
+    function App() {
+      const [page, setPage] = useState('dashboard');
+      return (
+        <div>
+          <header className="header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <h1>🏨 Legacy Hotel Booking System</h1>
+              <span className="badge">LEGACY v1.0</span>
+            </div>
+            <span style={{ fontSize: 13, opacity: 0.7 }}>SQL / Single Room per Booking</span>
+          </header>
+          <div className="container">
+            <div className="nav">
+              {['dashboard', 'bookings', 'hotels', 'guests'].map(p => (
+                <button key={p} className={page === p ? 'active' : ''} onClick={() => setPage(p)}>
+                  {p.charAt(0).toUpperCase() + p.slice(1)}
+                </button>
+              ))}
+            </div>
+            {page === 'dashboard' && <Dashboard />}
+            {page === 'bookings' && <Bookings />}
+            {page === 'hotels' && <Hotels />}
+            {page === 'guests' && <Guests />}
+          </div>
+        </div>
+      );
+    }
+
+    // ─── Dashboard ───
+    function Dashboard() {
+      const [stats, setStats] = useState(null);
+      useEffect(() => { fetch(`${API}/stats`).then(r => r.json()).then(setStats); }, []);
+      if (!stats) return <div className="loading">Loading stats...</div>;
+      return (
+        <div>
+          <div className="stats">
+            <div className="stat-card"><div className="label">Total Bookings</div><div className="value">{stats.totalBookings.toLocaleString()}</div></div>
+            <div className="stat-card"><div className="label">Total Guests</div><div className="value">{stats.totalGuests.toLocaleString()}</div></div>
+            <div className="stat-card"><div className="label">Hotels</div><div className="value">{stats.totalHotels}</div></div>
+            <div className="stat-card"><div className="label">Total Revenue</div><div className="value">₹{(stats.totalRevenue / 100000).toFixed(1)}L</div></div>
+          </div>
+          <div className="card">
+            <div className="card-header"><h2>Booking Status Breakdown</h2></div>
+            <table>
+              <thead><tr><th>Status</th><th>Count</th></tr></thead>
+              <tbody>
+                {stats.statusBreakdown.map(s => (
+                  <tr key={s.status}>
+                    <td><span className={`status status-${s.status}`}>{s.status}</span></td>
+                    <td>{s.count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      );
+    }
+
+    // ─── Bookings ───
+    function Bookings() {
+      const [bookings, setBookings] = useState([]);
+      const [total, setTotal] = useState(0);
+      const [pg, setPg] = useState(1);
+      const [selected, setSelected] = useState(null);
+      const limit = 15;
+
+                  const load = useCallback(() => {
+  fetch(`${API}/bookings?page=${pg}&limit=${limit}`)
+    .then(r => r.json())
+    .then(d => { 
+      setBookings(d.data); 
+      setTotal(d.total || d.data.length);
+    });
+}, [pg]); // ✅ properly closed
+
+useEffect(() => {
+  load();
+}, [load]);
+
+      return (
+        <div>
+          <div className="card">
+            <div className="card-header">
+              <h2>Bookings ({total.toLocaleString()} total)</h2>
+              <span style={{ fontSize: 12, color: '#718096' }}>⚠️ One room per booking (legacy limitation)</span>
+            </div>
+            <div style={{ overflowX: 'auto' }}>
+              <table>
+                <thead><tr><th>Ref</th><th>Guest</th><th>Hotel</th><th>Room</th><th>Check-in</th><th>Check-out</th><th>Amount</th><th>Status</th><th>Family</th></tr></thead>
+                <tbody>
+                  {bookings.map(b => (
+                    <tr key={b.booking_id} onClick={() => setSelected(b)} style={{ cursor: 'pointer' }}>
+                      <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{b.booking_reference}</td>
+                      <td>{b.first_name} {b.last_name}</td>
+                      <td>{b.hotel_name}</td>
+                      <td>{b.room_type}</td>
+                      <td>{b.check_in}</td>
+                      <td>{b.check_out}</td>
+                      <td>
+  ₹{b.total_amount ? Number(b.total_amount).toLocaleString() : '0'}
+</td>
+                      <td><span className={`status status-${b.status}`}>{b.status}</span></td>
+                      <td style={{ fontFamily: 'monospace', fontSize: 11, color: b.family_id ? '#2d3748' : '#a0aec0' }}>{b.family_id || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="pagination">
+              <button disabled={pg <= 1} onClick={() => setPg(pg - 1)}>← Previous</button>
+              <span style={{ fontSize: 13, color: '#718096' }}>Page {pg} of {Math.ceil(total / limit)}</span>
+              <button disabled={pg >= Math.ceil(total / limit)} onClick={() => setPg(pg + 1)}>Next →</button>
+            </div>
+          </div>
+          {selected && (
+            <div className="modal-overlay" onClick={() => setSelected(null)}>
+              <div className="modal" onClick={e => e.stopPropagation()}>
+                <div className="modal-header">
+                  <h2>Booking {selected.booking_reference}</h2>
+                  <button className="modal-close" onClick={() => setSelected(null)}>×</button>
+                </div>
+                <div style={{ padding: 20 }}>
+                  <p><strong>Guest:</strong> {selected.first_name} {selected.last_name} ({selected.guest_email})</p>
+                  <p><strong>Hotel:</strong> {selected.hotel_name}, {selected.city}</p>
+                  <p><strong>Room Type:</strong> {selected.room_type} @ ₹{selected.price_per_night}/night</p>
+                  <p><strong>Dates:</strong> {selected.check_in} → {selected.check_out}</p>
+₹{selected.total_amount ? Number(selected.total_amount).toLocaleString() : '0'}
+                  <p><strong>Status:</strong> <span className={`status status-${selected.status}`}>{selected.status}</span></p>
+                  <p><strong>Family ID:</strong> {selected.family_id || 'None (solo traveler)'}</p>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ─── Hotels ───
+    function Hotels() {
+      const [hotels, setHotels] = useState([]);
+      useEffect(() => { fetch(`${API}/hotels?limit=50`).then(r => r.json()).then(d => setHotels(d.data)); }, []);
+      return (
+        <div className="card">
+          <div className="card-header"><h2>Hotels</h2></div>
+          <table>
+            <thead><tr><th>ID</th><th>Name</th><th>City</th><th>Stars</th><th>Phone</th><th>Email</th></tr></thead>
+            <tbody>
+              {hotels.map(h => (
+                <tr key={h.hotel_id}>
+                  <td>{h.hotel_id}</td>
+                  <td><strong>{h.name}</strong></td>
+                  <td>{h.city}, {h.country}</td>
+                  <td>{'⭐'.repeat(h.star_rating)}</td>
+                  <td>{h.phone}</td>
+                  <td>{h.email}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
+
+    // ─── Guests ───
+    function Guests() {
+      const [guests, setGuests] = useState([]);
+      const [total, setTotal] = useState(0);
+      const [pg, setPg] = useState(1);
+      const [search, setSearch] = useState('');
+      const limit = 20;
+
+      const load = useCallback(() => {
+        const q = search ? `&search=${encodeURIComponent(search)}` : '';
+        fetch(`${API}/guests?page=${pg}&limit=${limit}${q}`)
+          .then(r => r.json())
+          .then(d => { setGuests(d.data); setTotal(d.total); });
+      }, [pg, search]);
+      useEffect(load, [load]);
+
+      return (
+        <div className="card">
+          <div className="card-header">
+            <h2>Guests ({total.toLocaleString()})</h2>
+            <input placeholder="Search guests..." value={search} onChange={e => { setSearch(e.target.value); setPg(1); }}
+              style={{ padding: '6px 12px', border: '1px solid #cbd5e0', borderRadius: 6, fontSize: 14 }} />
+          </div>
+          <table>
+            <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Nationality</th><th>Family ID</th></tr></thead>
+            <tbody>
+              {guests.map(g => (
+                <tr key={g.guest_id}>
+                  <td>{g.guest_id}</td>
+                  <td><strong>{g.first_name} {g.last_name}</strong></td>
+                  <td>{g.email}</td>
+                  <td>{g.phone}</td>
+                  <td>{g.nationality}</td>
+                  <td style={{ fontFamily: 'monospace', fontSize: 11 }}>{g.family_id || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="pagination">
+            <button disabled={pg <= 1} onClick={() => setPg(pg - 1)}>← Previous</button>
+            <span style={{ fontSize: 13, color: '#718096' }}>Page {pg} of {Math.ceil(total / limit)}</span>
+            <button disabled={pg >= Math.ceil(total / limit)} onClick={() => setPg(pg + 1)}>Next →</button>
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>

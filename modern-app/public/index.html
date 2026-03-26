@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TravelNova — Modern Universal Booking</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700&family=Playfair+Display:wght@400;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['DM Sans', 'sans-serif'], display: ['Playfair Display', 'serif'] },
+          colors: {
+            brand: { 50: '#f0f7ff', 100: '#e0efff', 200: '#b9ddff', 300: '#7cc4ff', 400: '#36a9ff', 500: '#0090f0', 600: '#0072cd', 700: '#005aa6', 800: '#004d89', 900: '#003d6b', 950: '#00274a' },
+            accent: { 400: '#f59e0b', 500: '#d97706' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'DM Sans', sans-serif; }
+    .glass { background: rgba(255,255,255,0.7); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+    .gradient-hero { background: linear-gradient(135deg, #00274a 0%, #005aa6 40%, #0090f0 100%); }
+    .room-card { transition: all 0.25s ease; }
+    .room-card:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0,0,0,0.12); }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-in { animation: fadeIn 0.4s ease forwards; }
+    .tab-active { border-bottom: 3px solid #0090f0; color: #0090f0; font-weight: 600; }
+    ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+    .badge-migrated { background: linear-gradient(90deg, #10b981, #059669); }
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useEffect, useCallback, Fragment } = React;
+    const API = '/api/v1';
+
+    // ─── API Helper ─────────────────────────────────────────────────
+    async function api(path, options = {}) {
+      try {
+        const res = await fetch(`${API}${path}`, {
+          headers: { 'Content-Type': 'application/json' },
+          ...options,
+          body: options.body ? JSON.stringify(options.body) : undefined
+        });
+        return await res.json();
+      } catch (err) {
+        console.error('API Error:', err);
+        return { success: false, error: err.message };
+      }
+    }
+
+    // ─── Icons ──────────────────────────────────────────────────────
+    const Icons = {
+      Hotel: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>,
+      Plane: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>,
+      Users: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>,
+      Calendar: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>,
+      Chart: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>,
+      Migration: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" /></svg>,
+      Room: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>,
+      Star: () => <svg className="w-4 h-4 fill-amber-400 text-amber-400" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" /></svg>,
+      Check: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>,
+    };
+
+    // ─── Nav ────────────────────────────────────────────────────────
+    function Navbar({ page, setPage }) {
+      const navItems = [
+        { key: 'dashboard', label: 'Dashboard', icon: Icons.Chart },
+        { key: 'bookings', label: 'Bookings', icon: Icons.Calendar },
+        { key: 'hotels', label: 'Hotels', icon: Icons.Hotel },
+        { key: 'guests', label: 'Travelers', icon: Icons.Users },
+        { key: 'migration', label: 'Migration', icon: Icons.Migration },
+      ];
+      return (
+        <nav className="gradient-hero text-white shadow-xl">
+          <div className="max-w-7xl mx-auto px-6 flex items-center justify-between h-16">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 bg-white/20 rounded-lg flex items-center justify-center">
+                <Icons.Plane />
+              </div>
+              <div>
+                <h1 className="text-lg font-bold tracking-tight font-display">TravelNova</h1>
+                <p className="text-[10px] text-blue-200 -mt-0.5 tracking-widest uppercase">Universal Booking Platform</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1">
+              {navItems.map(n => (
+                <button key={n.key} onClick={() => setPage(n.key)}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm transition-all ${page === n.key ? 'bg-white/20 font-semibold' : 'hover:bg-white/10 text-blue-100'}`}>
+                  <n.icon />{n.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </nav>
+      );
+    }
+
+    // ─── Stat Card ──────────────────────────────────────────────────
+    function StatCard({ label, value, sub, color = 'brand' }) {
+      return (
+        <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100 room-card">
+          <p className="text-xs font-medium text-gray-400 uppercase tracking-wider">{label}</p>
+          <p className={`text-3xl font-bold mt-1 text-${color}-700`}>{value}</p>
+          {sub && <p className="text-xs text-gray-400 mt-1">{sub}</p>}
+        </div>
+      );
+    }
+
+    // ─── Dashboard ──────────────────────────────────────────────────
+    function Dashboard() {
+      const [stats, setStats] = useState(null);
+      useEffect(() => { api('/bookings/stats/summary').then(r => r.success && setStats(r.data)); }, []);
+
+      if (!stats) return <div className="text-center py-20 text-gray-400">Loading dashboard...</div>;
+
+      return (
+        <div className="space-y-6 animate-in">
+          <div>
+            <h2 className="text-2xl font-bold font-display text-gray-900">Dashboard</h2>
+            <p className="text-sm text-gray-500 mt-1">Overview of your modern travel booking platform</p>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <StatCard label="Total Bookings" value={stats.totalBookings?.toLocaleString()} />
+            <StatCard label="Revenue" value={`₹${((stats.totalRevenue || 0) / 100000).toFixed(1)}L`} color="green" />
+            <StatCard label="Migrated" value={stats.migratedBookings || 0} sub="From legacy system" color="emerald" />
+            <StatCard label="Multi-Room" value={stats.multiRoomBookings || 0} sub="Consolidated bookings" color="violet" />
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-4">
+            <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+              <h3 className="font-semibold text-gray-700 mb-3">By Status</h3>
+              <div className="space-y-2">
+                {Object.entries(stats.byStatus || {}).map(([status, count]) => (
+                  <div key={status} className="flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                      <span className={`w-2.5 h-2.5 rounded-full ${
+                        status === 'confirmed' ? 'bg-green-400' : status === 'checked_in' ? 'bg-blue-400' :
+                        status === 'checked_out' ? 'bg-gray-400' : status === 'cancelled' ? 'bg-red-400' : 'bg-yellow-400'
+                      }`} />
+                      <span className="text-sm capitalize">{status.replace('_', ' ')}</span>
+                    </span>
+                    <span className="text-sm font-semibold">{count}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+              <h3 className="font-semibold text-gray-700 mb-3">By Type</h3>
+              <div className="space-y-2">
+                {Object.entries(stats.byType || {}).map(([type, count]) => (
+                  <div key={type} className="flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                      {type === 'hotel' ? <Icons.Hotel /> : <Icons.Plane />}
+                      <span className="text-sm capitalize">{type}</span>
+                    </span>
+                    <span className="text-sm font-semibold">{count}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ─── Bookings ───────────────────────────────────────────────────
+    function Bookings() {
+      const [bookings, setBookings] = useState([]);
+      const [total, setTotal] = useState(0);
+      const [pg, setPg] = useState(1);
+      const [selected, setSelected] = useState(null);
+      const [filter, setFilter] = useState('');
+      const limit = 12;
+
+      const load = useCallback(() => {
+        const q = filter ? `&status=${filter}` : '';
+        api(`/bookings?page=${pg}&limit=${limit}${q}`).then(r => {
+          if (r.success) { setBookings(r.data); setTotal(r.total); }
+        });
+      }, [pg, filter]);
+      useEffect(load, [load]);
+
+      return (
+        <div className="space-y-4 animate-in">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-2xl font-bold font-display text-gray-900">Bookings</h2>
+              <p className="text-sm text-gray-500">{total.toLocaleString()} total — multi-room bookings supported</p>
+            </div>
+            <div className="flex gap-2">
+              {['', 'confirmed', 'checked_in', 'checked_out', 'cancelled'].map(f => (
+                <button key={f} onClick={() => { setFilter(f); setPg(1); }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${filter === f ? 'bg-brand-600 text-white' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'}`}>
+                  {f || 'All'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead><tr className="bg-gray-50 text-left">
+                  <th className="px-4 py-3 font-semibold text-gray-500 text-xs uppercase">Booking</th>
+                  <th className="px-4 py-3 font-semibold text-gray-500 text-xs uppercase">Guest</th>
+                  <th className="px-4 py-3 font-semibold text-gray-500 text-xs uppercase">Hotel</th>
+                  <th className="px-4 py-3 font-semibold text-gray-500 text-xs uppercase">Rooms</th>
+                  <th className="px-4 py-3 font-semibold text-gray-500 text-xs uppercase">Dates</th>
+                  <th className="px-4 py-3 font-semibold text-gray-500 text-xs uppercase">Amount</th>
+                  <th className="px-4 py-3 font-semibold text-gray-500 text-xs uppercase">Status</th>
+                  <th className="px-4 py-3 font-semibold text-gray-500 text-xs uppercase">Source</th>
+                </tr></thead>
+                <tbody>
+                  {bookings.map((b, i) => (
+                    <tr key={b._id || i} onClick={() => setSelected(b)} className="border-t border-gray-50 hover:bg-blue-50/30 cursor-pointer transition-colors">
+                      <td className="px-4 py-3 font-mono text-xs font-medium text-brand-700">{b.bookingCode}</td>
+                      <td className="px-4 py-3">
+                        <div className="font-medium">{b.primaryGuest?.firstName} {b.primaryGuest?.lastName}</div>
+                        {b.familyId && <div className="text-xs text-gray-400">{b.familyId}</div>}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div>{b.hotel?.hotelName}</div>
+                        <div className="text-xs text-gray-400">{b.hotel?.city}</div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold ${
+                          (b.hotel?.rooms?.length || 0) > 1 ? 'bg-violet-100 text-violet-700' : 'bg-gray-100 text-gray-600'
+                        }`}>
+                          <Icons.Room /> {b.hotel?.rooms?.length || 0}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-xs">
+                        {b.hotel?.checkIn && new Date(b.hotel.checkIn).toLocaleDateString()} → {b.hotel?.checkOut && new Date(b.hotel.checkOut).toLocaleDateString()}
+                      </td>
+                      <td className="px-4 py-3 font-semibold">₹{(b.payment?.totalAmount || 0).toLocaleString()}</td>
+                      <td className="px-4 py-3">
+                        <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+                          b.status === 'confirmed' ? 'bg-green-100 text-green-700' :
+                          b.status === 'checked_in' ? 'bg-blue-100 text-blue-700' :
+                          b.status === 'checked_out' ? 'bg-gray-100 text-gray-600' :
+                          b.status === 'cancelled' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'
+                        }`}>{b.status?.replace('_', ' ')}</span>
+                      </td>
+                      <td className="px-4 py-3">
+                        {b.migration?.migratedFrom ? (
+                          <span className="badge-migrated text-white text-xs px-2 py-0.5 rounded-full font-medium">Migrated</span>
+                        ) : <span className="text-xs text-gray-400">Native</span>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex justify-between items-center px-4 py-3 border-t border-gray-100 bg-gray-50/50">
+              <button disabled={pg <= 1} onClick={() => setPg(pg - 1)}
+                className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm hover:bg-white disabled:opacity-40">← Prev</button>
+              <span className="text-xs text-gray-500">Page {pg} of {Math.ceil(total / limit)}</span>
+              <button disabled={pg >= Math.ceil(total / limit)} onClick={() => setPg(pg + 1)}
+                className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm hover:bg-white disabled:opacity-40">Next →</button>
+            </div>
+          </div>
+
+          {/* Booking Detail Modal */}
+          {selected && (
+            <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => setSelected(null)}>
+              <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[85vh] overflow-y-auto shadow-2xl" onClick={e => e.stopPropagation()}>
+                <div className="sticky top-0 bg-white border-b px-6 py-4 flex justify-between items-center rounded-t-2xl">
+                  <div>
+                    <h3 className="text-lg font-bold font-display">{selected.bookingCode}</h3>
+                    <p className="text-xs text-gray-400">{selected.bookingType} booking</p>
+                  </div>
+                  <button onClick={() => setSelected(null)} className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center hover:bg-gray-200">×</button>
+                </div>
+                <div className="p-6 space-y-5">
+                  {/* Guest info */}
+                  <div className="flex items-start gap-4">
+                    <div className="w-10 h-10 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center font-bold text-sm">
+                      {selected.primaryGuest?.firstName?.[0]}{selected.primaryGuest?.lastName?.[0]}
+                    </div>
+                    <div>
+                      <p className="font-semibold">{selected.primaryGuest?.firstName} {selected.primaryGuest?.lastName}</p>
+                      <p className="text-sm text-gray-500">{selected.primaryGuest?.email}</p>
+                      {selected.familyId && <p className="text-xs text-violet-600 mt-0.5">Family: {selected.familyId} · {selected.totalGuests} guests</p>}
+                    </div>
+                  </div>
+
+                  {/* Hotel + Dates */}
+                  <div className="bg-gray-50 rounded-xl p-4">
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <p className="font-semibold text-lg">{selected.hotel?.hotelName}</p>
+                        <p className="text-sm text-gray-500">{selected.hotel?.city}, {selected.hotel?.country}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-xs text-gray-400">Total</p>
+                        <p className="text-xl font-bold text-brand-700">₹{(selected.payment?.totalAmount || 0).toLocaleString()}</p>
+                      </div>
+                    </div>
+                    <div className="flex gap-6 mt-3 text-sm">
+                      <div><span className="text-gray-400">Check-in:</span> <strong>{selected.hotel?.checkIn && new Date(selected.hotel.checkIn).toLocaleDateString()}</strong></div>
+                      <div><span className="text-gray-400">Check-out:</span> <strong>{selected.hotel?.checkOut && new Date(selected.hotel.checkOut).toLocaleDateString()}</strong></div>
+                      <div><span className="text-gray-400">Nights:</span> <strong>{selected.hotel?.nights}</strong></div>
+                    </div>
+                  </div>
+
+                  {/* Rooms */}
+                  <div>
+                    <h4 className="font-semibold text-sm text-gray-700 mb-2 flex items-center gap-2">
+                      <Icons.Room /> Rooms ({selected.hotel?.rooms?.length || 0})
+                    </h4>
+                    <div className="space-y-2">
+                      {(selected.hotel?.rooms || []).map((r, i) => (
+                        <div key={i} className="flex items-center justify-between bg-gray-50 rounded-lg px-4 py-3">
+                          <div>
+                            <p className="font-medium text-sm">{r.roomTypeName} <span className="text-gray-400">#{r.roomNumber}</span></p>
+                            <p className="text-xs text-gray-500">{r.guestName} · {r.numOccupants} guest{r.numOccupants > 1 ? 's' : ''}</p>
+                            {r.specialRequests && <p className="text-xs text-amber-600 mt-0.5">💬 {r.specialRequests}</p>}
+                          </div>
+                          <div className="text-right">
+                            <p className="font-semibold text-sm">₹{(r.totalPrice || 0).toLocaleString()}</p>
+                            <p className="text-xs text-gray-400">₹{r.pricePerNight}/night</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Migration info */}
+                  {selected.migration?.migratedFrom && (
+                    <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
+                      <h4 className="text-xs font-bold text-emerald-700 uppercase tracking-wider mb-2">Migration Info</h4>
+                      <div className="grid grid-cols-2 gap-2 text-sm">
+                        <div><span className="text-gray-500">Source:</span> {selected.migration.migratedFrom}</div>
+                        <div><span className="text-gray-500">Mode:</span> {selected.migration.migrationMode}</div>
+                        <div><span className="text-gray-500">Migrated:</span> {new Date(selected.migration.migratedAt).toLocaleDateString()}</div>
+                        <div><span className="text-gray-500">Consolidated:</span> {selected.migration.consolidatedFromCount} legacy bookings</div>
+                        <div className="col-span-2"><span className="text-gray-500">Legacy refs:</span> {selected.migration.legacyBookingRefs?.join(', ')}</div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ─── Hotels ─────────────────────────────────────────────────────
+    function Hotels() {
+      const [hotels, setHotels] = useState([]);
+      const [search, setSearch] = useState('');
+
+      const load = useCallback(() => {
+        const q = search ? `?search=${encodeURIComponent(search)}` : '';
+        api(`/hotels${q}`).then(r => r.success && setHotels(r.data));
+      }, [search]);
+      useEffect(load, [load]);
+
+      return (
+        <div className="space-y-4 animate-in">
+          <div className="flex items-center justify-between">
+            <h2 className="text-2xl font-bold font-display text-gray-900">Hotels</h2>
+            <input placeholder="Search hotels..." value={search} onChange={e => setSearch(e.target.value)}
+              className="px-4 py-2 rounded-xl border border-gray-200 text-sm w-64 focus:outline-none focus:ring-2 focus:ring-brand-300" />
+          </div>
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {hotels.map((h, i) => (
+              <div key={h._id || i} className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden room-card">
+                <div className="h-32 bg-gradient-to-br from-brand-100 to-brand-200 flex items-center justify-center">
+                  <Icons.Hotel />
+                  <span className="ml-2 text-brand-700 font-bold">{h.starRating}★</span>
+                </div>
+                <div className="p-4">
+                  <h3 className="font-bold text-lg">{h.name}</h3>
+                  <p className="text-sm text-gray-500">{h.location?.city}, {h.location?.country}</p>
+                  <div className="flex flex-wrap gap-1 mt-2">
+                    {(h.amenities || []).slice(0, 4).map(a => (
+                      <span key={a} className="text-xs bg-gray-100 px-2 py-0.5 rounded-full text-gray-600">{a}</span>
+                    ))}
+                  </div>
+                  <div className="mt-3 pt-3 border-t border-gray-100 flex justify-between text-sm">
+                    <span className="text-gray-400">{h.roomTypes?.length || 0} room types</span>
+                    <span className="font-semibold text-brand-700">
+                      From ₹{Math.min(...(h.roomTypes || []).map(r => r.pricing?.basePrice || 0)).toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+          {hotels.length === 0 && <div className="text-center py-16 text-gray-400">No hotels found. Run migration to populate data.</div>}
+        </div>
+      );
+    }
+
+    // ─── Guests ─────────────────────────────────────────────────────
+    function Guests() {
+      const [guests, setGuests] = useState([]);
+      const [total, setTotal] = useState(0);
+      const [pg, setPg] = useState(1);
+      const [search, setSearch] = useState('');
+
+      const load = useCallback(() => {
+        const q = search ? `&search=${encodeURIComponent(search)}` : '';
+        api(`/guests?page=${pg}&limit=20${q}`).then(r => {
+          if (r.success) { setGuests(r.data); setTotal(r.total); }
+        });
+      }, [pg, search]);
+      useEffect(load, [load]);
+
+      return (
+        <div className="space-y-4 animate-in">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-2xl font-bold font-display text-gray-900">Travelers</h2>
+              <p className="text-sm text-gray-500">{total.toLocaleString()} registered guests</p>
+            </div>
+            <input placeholder="Search travelers..." value={search} onChange={e => { setSearch(e.target.value); setPg(1); }}
+              className="px-4 py-2 rounded-xl border border-gray-200 text-sm w-64 focus:outline-none focus:ring-2 focus:ring-brand-300" />
+          </div>
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+            <table className="w-full text-sm">
+              <thead><tr className="bg-gray-50 text-left">
+                <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Guest</th>
+                <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Contact</th>
+                <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Nationality</th>
+                <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Family</th>
+                <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Loyalty</th>
+              </tr></thead>
+              <tbody>
+                {guests.map((g, i) => (
+                  <tr key={g._id || i} className="border-t border-gray-50 hover:bg-blue-50/30 transition-colors">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center text-xs font-bold">
+                          {g.profile?.firstName?.[0]}{g.profile?.lastName?.[0]}
+                        </div>
+                        <div>
+                          <p className="font-medium">{g.profile?.firstName} {g.profile?.lastName}</p>
+                          <p className="text-xs text-gray-400 font-mono">{g.guestCode}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-xs">{g.profile?.email}<br/><span className="text-gray-400">{g.profile?.phone}</span></td>
+                    <td className="px-4 py-3">{g.profile?.nationality}</td>
+                    <td className="px-4 py-3 font-mono text-xs">{g.family?.familyId || '—'}</td>
+                    <td className="px-4 py-3">
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
+                        g.loyaltyProgram?.tier === 'gold' ? 'bg-amber-100 text-amber-700' :
+                        g.loyaltyProgram?.tier === 'silver' ? 'bg-gray-200 text-gray-700' :
+                        g.loyaltyProgram?.tier === 'platinum' ? 'bg-violet-100 text-violet-700' : 'bg-orange-50 text-orange-600'
+                      }`}>{g.loyaltyProgram?.tier || 'bronze'}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="flex justify-between items-center px-4 py-3 border-t border-gray-100 bg-gray-50/50">
+              <button disabled={pg <= 1} onClick={() => setPg(pg - 1)} className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm disabled:opacity-40">← Prev</button>
+              <span className="text-xs text-gray-500">Page {pg} of {Math.ceil(total / 20)}</span>
+              <button disabled={pg >= Math.ceil(total / 20)} onClick={() => setPg(pg + 1)} className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm disabled:opacity-40">Next →</button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ─── Migration Dashboard ────────────────────────────────────────
+    function Migration() {
+      return (
+        <div className="space-y-6 animate-in">
+          <div>
+            <h2 className="text-2xl font-bold font-display text-gray-900">Data Migration</h2>
+            <p className="text-sm text-gray-500 mt-1">Migrate from Legacy Hotel System → TravelNova Modern Platform</p>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-6">
+            {/* API Mode */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 room-card">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center"><Icons.Migration /></div>
+                <div>
+                  <h3 className="font-bold text-lg">API Mode</h3>
+                  <p className="text-xs text-gray-400">Extract → Transform → API Load</p>
+                </div>
+              </div>
+              <div className="space-y-3 text-sm text-gray-600">
+                <div className="flex gap-2"><span className="text-green-500 mt-0.5"><Icons.Check /></span><span>Reads from legacy SQL database</span></div>
+                <div className="flex gap-2"><span className="text-green-500 mt-0.5"><Icons.Check /></span><span>Transforms & consolidates family bookings</span></div>
+                <div className="flex gap-2"><span className="text-green-500 mt-0.5"><Icons.Check /></span><span>Calls modern REST APIs to create data</span></div>
+                <div className="flex gap-2"><span className="text-green-500 mt-0.5"><Icons.Check /></span><span>Validates through service layer</span></div>
+              </div>
+              <div className="mt-4 p-3 bg-blue-50 rounded-lg">
+                <p className="text-xs font-mono text-blue-700">$ node migration/api-mode.js</p>
+              </div>
+            </div>
+
+            {/* DB to DB Mode */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 room-card">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center"><Icons.Migration /></div>
+                <div>
+                  <h3 className="font-bold text-lg">DB to DB Mode</h3>
+                  <p className="text-xs text-gray-400">Extract → Transform → Direct Insert</p>
+                </div>
+              </div>
+              <div className="space-y-3 text-sm text-gray-600">
+                <div className="flex gap-2"><span className="text-green-500 mt-0.5"><Icons.Check /></span><span>Reads from legacy SQL database</span></div>
+                <div className="flex gap-2"><span className="text-green-500 mt-0.5"><Icons.Check /></span><span>Transforms & consolidates family bookings</span></div>
+                <div className="flex gap-2"><span className="text-green-500 mt-0.5"><Icons.Check /></span><span>Writes directly to MongoDB</span></div>
+                <div className="flex gap-2"><span className="text-green-500 mt-0.5"><Icons.Check /></span><span>Faster — bypasses API validation</span></div>
+              </div>
+              <div className="mt-4 p-3 bg-emerald-50 rounded-lg">
+                <p className="text-xs font-mono text-emerald-700">$ node migration/db-to-db-mode.js</p>
+              </div>
+            </div>
+          </div>
+
+          {/* How consolidation works */}
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+            <h3 className="font-bold text-lg mb-4">How Family Booking Consolidation Works</h3>
+            <div className="flex items-center gap-4 text-sm">
+              <div className="flex-1 p-4 bg-red-50 rounded-xl border border-red-200">
+                <p className="font-bold text-red-700 mb-2">Legacy System</p>
+                <div className="space-y-1 font-mono text-xs">
+                  <p>Booking #1 — Dad, Room 301 (Deluxe)</p>
+                  <p>Booking #2 — Mom, Room 302 (Deluxe)</p>
+                  <p>Booking #3 — Kid, Room 303 (Standard)</p>
+                </div>
+                <p className="text-xs text-red-500 mt-2">3 separate bookings, same family, same hotel, same dates</p>
+              </div>
+              <div className="text-2xl text-gray-300">→</div>
+              <div className="flex-1 p-4 bg-green-50 rounded-xl border border-green-200">
+                <p className="font-bold text-green-700 mb-2">Modern System</p>
+                <div className="space-y-1 font-mono text-xs">
+                  <p>Booking #MBK-ABCD1234</p>
+                  <p>├─ Room 1: Deluxe #301 (Dad)</p>
+                  <p>├─ Room 2: Deluxe #302 (Mom)</p>
+                  <p>└─ Room 3: Standard #303 (Kid)</p>
+                </div>
+                <p className="text-xs text-green-600 mt-2">1 consolidated multi-room booking</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ─── App ────────────────────────────────────────────────────────
+    function App() {
+      const [page, setPage] = useState('dashboard');
+      return (
+        <div className="min-h-screen bg-gray-50">
+          <Navbar page={page} setPage={setPage} />
+          <div className="max-w-7xl mx-auto px-6 py-6">
+            {page === 'dashboard' && <Dashboard />}
+            {page === 'bookings' && <Bookings />}
+            {page === 'hotels' && <Hotels />}
+            {page === 'guests' && <Guests />}
+            {page === 'migration' && <Migration />}
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>

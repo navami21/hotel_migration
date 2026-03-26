@@ -1,0 +1,23 @@
+{
+  "name": "modern-travel-booking",
+  "version": "2.0.0",
+  "description": "Modern Universal Travel Booking - SOA Microservices + MongoDB + React + Tailwind",
+  "main": "gateway/index.js",
+  "scripts": {
+    "start": "node gateway/index.js",
+    "start:hotels": "node services/hotel-service/index.js",
+    "start:bookings": "node services/booking-service/index.js",
+    "start:guests": "node services/guest-service/index.js",
+    "start:all": "concurrently \"npm run start:hotels\" \"npm run start:bookings\" \"npm run start:guests\" \"npm start\"",
+    "setup": "npm install"
+  },
+  "dependencies": {
+    "concurrently": "^8.2.0",
+    "cors": "^2.8.5",
+    "express": "^4.18.2",
+    "http-proxy-middleware": "^3.0.0",
+    "mongoose": "^8.2.0",
+    "node-fetch": "^3.3.2",
+    "uuid": "^9.0.0"
+  }
+}
